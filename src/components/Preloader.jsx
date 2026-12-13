@@ -11,12 +11,12 @@ export default function Preloader({ pause, resume, onComplete }) {
   }, [resume, onComplete]);
 
   useLayoutEffect(() => {
-    pause();
+    try { pause(); } catch { finish(); }
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const reduce = () => { if (motionPreference.matches) finish(); };
     motionPreference.addEventListener('change', reduce);
     if (motionPreference.matches) finish();
-    const watchdog = window.setTimeout(finish, 3200);
+    const watchdog = window.setTimeout(finish, 2600);
     return () => {
       clearTimeout(watchdog);
       motionPreference.removeEventListener('change', reduce);
@@ -33,7 +33,7 @@ export default function Preloader({ pause, resume, onComplete }) {
     <span className="sr-only" role="status">Loading portfolio</span>
     <div className="preloader-title" aria-hidden="true">
       <div className="preloader-mask"><span className="preloader-wordmark">F/W.</span></div>
-      <p className="preloader-caption"><span>Fudail Wasif</span>{' '}<span>— Frontend Developer</span></p>
+      <p className="preloader-caption"><span>Fudail Wasif</span>{' '}<span>— Frontend-focused Full-Stack Developer</span></p>
     </div>
     <div className="preloader-progress" aria-hidden="true"><span /></div>
   </div>;

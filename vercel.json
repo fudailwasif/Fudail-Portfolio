@@ -1,6 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/projects/zibbo", "destination": "/projects/zibbo.html" },
+    { "source": "/projects/raindance", "destination": "/projects/raindance.html" },
+    { "source": "/projects/high-grade", "destination": "/projects/high-grade.html" },
+    { "source": "/projects/rick-owens", "destination": "/projects/rick-owens.html" },
+    { "source": "/projects/gitscout", "destination": "/projects/gitscout.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

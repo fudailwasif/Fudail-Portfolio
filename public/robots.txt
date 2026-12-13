@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://fudail-portfolio-mauve.vercel.app/sitemap.xml
+Sitemap: https://fudailwasif.vercel.app/sitemap.xml

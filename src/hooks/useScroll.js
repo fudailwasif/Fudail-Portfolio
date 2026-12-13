@@ -1,34 +1,41 @@
-import { useCallback, useEffect, useRef } from 'react';
-import LocomotiveScroll from 'locomotive-scroll';
-import { gsap, ScrollTrigger, desktopMotion, hasLimitedResources } from '../lib/motion';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import Lenis from 'lenis';
+import { ScrollTrigger, desktopMotion, hasLimitedResources } from '../lib/motion';
 
 export default function useScroll() {
   const engine = useRef(null);
   const locked = useRef(null);
+
+  const to = useCallback((y, { immediate = false } = {}) => {
+    const target = Math.max(0, y);
+    if (engine.current) engine.current.scrollTo(target, { immediate, duration: 0.8, force: true });
+    else window.scrollTo({ top: target, behavior: immediate || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }, []);
+
+  const refresh = useCallback(() => {
+    engine.current?.resize();
+    ScrollTrigger.refresh();
+  }, []);
+
   const navigate = useCallback((hash, { history = true, immediate = false } = {}) => {
     const target = document.getElementById(hash.replace(/^#/, ''));
     if (!target) return;
     if (history && window.location.hash !== hash) window.history.pushState(null, '', hash);
     if (locked.current) return;
     const offset = hash === '#top' ? 0 : -(document.querySelector('header')?.offsetHeight || 80) - 20;
-    // Focus without moving the viewport, then let the single scroll owner position it.
     target.focus({ preventScroll: true });
-    const y = Math.max(0, target.getBoundingClientRect().top + window.scrollY + offset);
-    if (immediate) {
-      window.scrollTo({ top: y, behavior: 'instant' });
-      // A fixed-body lock can leave Lenis with an outdated scroll limit.
-      engine.current?.lenisInstance?.resize();
-      engine.current?.scrollTo(y, { immediate: true, force: true });
-    } else if (engine.current) engine.current.scrollTo(y, { duration: 0.9 });
-    else window.scrollTo({ top: y, behavior: 'instant' });
-  }, []);
+    to(target.getBoundingClientRect().top + window.scrollY + offset, { immediate });
+  }, [to]);
 
   const pause = useCallback(() => {
     if (locked.current) return;
     engine.current?.stop();
     const { style } = document.body;
     locked.current = { y: window.scrollY, position: style.position, top: style.top, width: style.width, overflow: style.overflow };
-    style.position = 'fixed'; style.top = `-${locked.current.y}px`; style.width = '100%'; style.overflow = 'hidden';
+    style.position = 'fixed';
+    style.top = `-${locked.current.y}px`;
+    style.width = '100%';
+    style.overflow = 'hidden';
   }, []);
 
   const resume = useCallback(() => {
@@ -38,53 +45,31 @@ export default function useScroll() {
     Object.assign(document.body.style, styles);
     locked.current = null;
     window.scrollTo({ top: y, behavior: 'instant' });
+    engine.current?.resize();
     engine.current?.start();
-    // Sync the smooth-scroll position before the next anchor animation.
-    engine.current?.lenisInstance?.resize();
     engine.current?.scrollTo(y, { immediate: true, force: true });
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let disposed = false;
     let frame;
-    let createFrame;
-    let startFrame;
-    const media = window.matchMedia(desktopMotion);
-    const retire = () => {
-      cancelAnimationFrame(createFrame);
-      cancelAnimationFrame(startFrame);
-      const instance = engine.current;
-      engine.current = null;
-      if (!instance) return;
-      instance.stop();
-      // 5.0.1 initializes its observers on the next frame. Destroy after that
-      // frame so a quick unmount/media change cannot leave late listeners behind.
-      requestAnimationFrame(() => {
-        instance.destroy();
-        if (!engine.current) document.documentElement.removeAttribute('data-scroll-orientation');
-      });
-    };
+    const media = matchMedia(desktopMotion);
     const setup = () => {
-      retire();
-      if (media.matches && !hasLimitedResources()) {
-        // Defer construction so React StrictMode's probe mount is cancellable.
-        createFrame = requestAnimationFrame(() => {
-          engine.current = new LocomotiveScroll({
-            autoStart: false,
-            lenisOptions: { smoothWheel: true, syncTouch: false, lerp: 0.1 },
-            scrollCallback: () => ScrollTrigger.update(),
-            initCustomTicker: render => gsap.ticker.add(render),
-            destroyCustomTicker: render => gsap.ticker.remove(render),
-          });
-          startFrame = requestAnimationFrame(() => {
-            if (!locked.current) engine.current?.start();
-          });
-        });
+      engine.current?.destroy();
+      engine.current = null;
+      if (!media.matches || hasLimitedResources()) return;
+      try {
+        engine.current = new Lenis({ autoRaf: true, smoothWheel: true, syncTouch: false, lerp: 0.18, wheelMultiplier: 1 });
+        engine.current.on('scroll', ScrollTrigger.update);
+        if (locked.current) engine.current.stop();
+      } catch (error) {
+        engine.current = null;
+        console.warn('Smooth scrolling unavailable; using native scrolling.', error);
       }
     };
-    const refresh = () => {
+    const scheduleRefresh = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => { engine.current?.resize(); ScrollTrigger.refresh(); });
+      frame = requestAnimationFrame(refresh);
     };
     const click = event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -92,37 +77,40 @@ export default function useScroll() {
       if (!anchor) return;
       const hash = anchor.getAttribute('href');
       if (!document.getElementById(hash.slice(1))) return;
-      event.preventDefault(); navigate(hash);
+      event.preventDefault();
+      navigate(hash);
     };
     const restore = () => navigate(window.location.hash || '#top', { history: false, immediate: true });
-    const restoreHashOnLoad = () => { if (window.location.hash) restore(); };
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    const observer = new ResizeObserver(scheduleRefresh);
+    observer.observe(document.getElementById('root'));
     setup();
     media.addEventListener('change', setup);
     navigator.connection?.addEventListener('change', setup);
     document.addEventListener('click', click);
     window.addEventListener('popstate', restore);
     window.addEventListener('hashchange', restore);
-    window.addEventListener('load', restoreHashOnLoad, { once: true });
-    document.addEventListener('load', refresh, true);
-    document.addEventListener('toggle', refresh, true);
-    document.fonts.ready.then(() => {
-      if (disposed) return;
-      refresh();
-      if (window.location.hash) restore();
-    });
+    document.addEventListener('load', scheduleRefresh, true);
+    document.addEventListener('toggle', scheduleRefresh, true);
+    document.fonts.ready.then(() => { if (!disposed) scheduleRefresh(); });
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      observer.disconnect();
+      history.scrollRestoration = previousRestoration;
       media.removeEventListener('change', setup);
       navigator.connection?.removeEventListener('change', setup);
       document.removeEventListener('click', click);
       window.removeEventListener('popstate', restore);
       window.removeEventListener('hashchange', restore);
-      window.removeEventListener('load', restoreHashOnLoad);
-      document.removeEventListener('load', refresh, true);
-      document.removeEventListener('toggle', refresh, true);
-      resume(); retire();
+      document.removeEventListener('load', scheduleRefresh, true);
+      document.removeEventListener('toggle', scheduleRefresh, true);
+      resume();
+      engine.current?.destroy();
+      engine.current = null;
     };
-  }, [navigate, resume]);
-  return { navigate, pause, resume };
+  }, [navigate, refresh, resume]);
+
+  return useMemo(() => ({ navigate, pause, resume, to, refresh }), [navigate, pause, resume, to, refresh]);
 }
