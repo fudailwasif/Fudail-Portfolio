@@ -3,12 +3,11 @@ import { motion, useMotionValue, useSpring } from 'motion/react';
 import { hasLimitedResources } from '../lib/motion';
 
 const cursorMedia = '(min-width: 768px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
-const sizes = { default: 24, text: 58, link: 68, image: 86, email: 76 };
+const sizes = { default: 24, text: 58, link: 68, email: 76 };
 const nativeText = 'input, textarea, select, [contenteditable], [data-native-cursor]';
 
 function getMode(target) {
   if (target.closest('a[href^="mailto:"]')) return 'email';
-  if (target.closest('.case-inline-image')) return 'image';
   if (target.closest('a, button, summary, [role="button"], [data-custom-cursor]')) return 'link';
   if (target.closest('p, h1, h2, h3, h4, h5, h6, li, span, blockquote')) return 'text';
   return 'default';

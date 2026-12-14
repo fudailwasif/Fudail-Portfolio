@@ -1,18 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import './index.css';
-import 'locomotive-scroll/locomotive-scroll.css';
-import App from './App.jsx';
-import NotFound from './components/NotFound.jsx';
+import 'lenis/dist/lenis.css';
+import AppErrorBoundary from './components/AppErrorBoundary.jsx';
+import ScrollLayout from './components/ScrollLayout.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<App />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <AppErrorBoundary><ScrollLayout /></AppErrorBoundary>
     </BrowserRouter>
   </StrictMode>
 );

@@ -32,7 +32,7 @@ export default function NavBar({ navigate, pause, resume }) {
     trigger.current?.focus({ preventScroll: true });
     const hash = pendingNavigation.current;
     pendingNavigation.current = null;
-    if (hash) navigate(hash);
+    if (hash) window.setTimeout(() => navigate(hash), 80);
   }, [navigate, resume]);
 
   const close = useCallback(hash => {
@@ -90,6 +90,7 @@ export default function NavBar({ navigate, pause, resume }) {
       <a href="#top" className="wordmark">F/W.<span className="sr-only"> Fudail Wasif, back to top</span></a>
       <nav className="desktop-nav" aria-label="Main navigation">
         {navigation.map(link => <a className="text-link" key={link.id} href={`#${link.id}`}>{link.label}</a>)}
+        {profile.resume && <a className="text-link" href={profile.resume} target="_blank" rel="noreferrer">Résumé</a>}
       </nav>
       <span className="header-location mono">Karachi, PK</span>
       <button ref={trigger} className="menu-toggle" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-navigation" onClick={show}>Menu <span aria-hidden="true">+</span></button>
@@ -109,6 +110,7 @@ export default function NavBar({ navigate, pause, resume }) {
               onClick={event => { event.preventDefault(); close(`#${link.id}`); }}>
               <span className="mono">0{index + 1}</span>{link.label}<Arrow />
             </motion.a>)}
+            {profile.resume && <motion.a variants={reduce ? undefined : item} href={profile.resume} target="_blank" rel="noreferrer"><span className="mono">06</span>Résumé<Arrow /></motion.a>}
           </motion.nav>
           <p className="mono menu-availability">{profile.availability}</p>
         </motion.div>}
